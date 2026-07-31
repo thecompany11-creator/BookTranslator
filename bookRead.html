@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📖 Interactive French→English Book Translator & Validator</title>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        background: #0a0a14;
+        color: #e0e0e0;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+    }
+
+    /* === HEADER === */
+    .header {
+        background: linear-gradient(135deg, #1a1a2e, #16213e);
+        padding: 18px 30px;
+        text-align: center;
+        border-bottom: 2px solid #0f3460;
+        flex-shrink: 0;
+    }
+    .header h1 { font-size: 22px; color: #e94560; }
+    .header p { color: #666; font-size: 12px; margin-top: 3px; }
+
+    /* === TABS === */
+    .tab-bar {
+        display: flex;
+        background: #111122;
+        border-bottom: 1px solid #222;
+        flex-shrink: 0;
+    }
+    .tab-btn {
+        flex: 1;
+        padding: 12px;
+        text-align: center;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        border: none;
+        background: transparent;
+        color: #888;
+        border-bottom: 3px solid transparent;
+        transition: all 0.2s;
+    }
+    .tab-btn:hover { color: #ccc; background: #1a1a2e; }
+    .tab-btn.active { color: #e94560; border-bottom-color: #e94560; background: #13132a; }
+    .tab-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    /* === TAB PANELS === */
+    .tab-panel { display: none; flex: 1; flex-direction: column; overflow: hidden; }
+    .tab-panel.active { display: flex; }
+
+    /* === SETUP TAB === */
+    .setup-content {
+        padding: 40px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 20px;
+        flex: 1;
+        justify-content: center;
+    }
+    .setup-card {
+        background: #1a1a2e;
+        border: 1px solid #333;
+        border-radius: 12px;
+        padding: 30px 40px;
+        text-align: center;
+        max-width: 600px;
+        width: 100%;
+    }
+    .setup-card h2 { color: #e94560; font-size: 20px; margin-bottom: 10px; }
+    .setup-card p { color: #888; font-size: 13px; margin-bottom: 20px; }
+    .setup-card .info { color: #4fc3f7; font-size: 14px; font-weight: bold; margin-top: 10px; }
+    .btn {
+        padding: 12px 28px;
+        border: none;
+        border-radius: 8px;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s;
+        display: inline-block;
+    }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .btn-primary { background: #e94560; color: white; }
+    .btn-primary:hover:not(:disabled) { background: #ff6b81; }
+    .btn-blue { background: #0f3460; color: #ddd; }
+    .btn-blue:hover:not(:disabled) { background: #1a5a9a; }
+    .btn-green { background: #1b9e4b; color: white; }
+    .btn-green:hover:not(:disabled) { background: #25c964; }
+    .btn-orange { background: #e65100; color: white; }
+    .btn-orange:hover:not(:disabled) { background: #ff7043; }
+    .btn-sm { padding: 8px 16px; font-size: 13px; }
+
+    /* === ENGINE BADGES === */
+    .engine-row {
+        display: flex; gap: 8px; justify-content: center;
+        flex-wrap: wrap; margin: 10px 0;
+    }
+    .eng-badge {
+        padding: 4px 12px; border-radius: 20px; font-size: 11px;
+        font-weight: 600; border: 1px solid #333;
+    }
+    .eng-badge.on { background: #1b5e20; border-color: #4caf50; color: #c8e6c9; }
+    .eng-badge.off { background: #4a1515; border-color: #ef5350; color: #ffcdd2; }
+    .eng-badge.idle { background: #1a1a2e; border-color: #444; color: #888; }
+
+    /* === TRANSLATE TAB === */
+    .translate-toolbar {
+        background: #111122;
+        padding: 10px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid #222;
+        flex-shrink: 0;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .translate-toolbar .page-info {
+        font-size: 15px; font-weight: bold; color: #e94560;
+    }
+    .translate-toolbar .page-info .sub { font-size: 11px; color: #888; font-weight: normal; }
+    .translate-toolbar .status-chip {
+        padding: 4px 14px; border-radius: 20px; font-size: 12px; font-weight: 600;
+    }
+    .status-chip.processing { background: #1a237e; color: #90caf9; border: 1px solid #42a5f5; }
+    .status-chip.waiting { background: #4a3800; color: #ffe082; border: 1px solid #ffa000; }
+    .status-chip.approved { background: #1b5e20; color: #c8e6c9; border: 1px solid #4caf50; }
+    .status-chip.rejected { background: #4a1515; color: #ffcdd2; border: 1px solid #ef5350; }
+    .status-chip.skipped { background: #333; color: #aaa; border: 1px solid #666; }
+
+    .translate-main {
+        flex: 1;
+        display: flex;
+        overflow: hidden;
+    }
+    .pane {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+    .pane + .pane { border-left: 2px solid #1a1a2e; }
+    .pane-head {
+        padding: 8px 16px;
+        font-size: 13px;
+        font-weight: bold;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: #13132a;
+    }
+    .pane-head.fr { color: #4fc3f7; border-bottom: 2px solid #0f3460; }
+    .pane-head.en { color: #66bb6a; border-bottom: 2px solid #1b5e20; }
+    .pane-body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 16px;
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+    }
+    .pane-body.img-pane { background: #0d0d18; }
+    .pane-body.img-pane img {
+        max-width: 100%; max-height: 100%; object-fit: contain;
+        border-radius: 4px; border: 1px solid #333;
+    }
+    .pane-body.txt-pane { background: #0f0f1a; }
+    .edit-area {
+        width: 100%;
+        max-width: 700px;
+        flex: 1;
+        background: transparent;
+        border: 1px solid #333;
+        border-radius: 8px;
+        padding: 16px;
+        color: #ddd;
+        font-family: 'Segoe UI', sans-serif;
+        font-size: 14px;
+        line-height: 1.8;
+        resize: none;
+        outline: none;
+    }
+    .edit-area:focus { border-color: #4fc3f7; }
+    .edit-area:disabled { opacity: 0.6; }
+    .processing-msg {
+        color: #4fc3f7;
+        font-style: italic;
+        text-align: center;
+        padding: 60px 20px;
+        font-size: 15px;
+    }
+    .processing-msg .spinner {
+        display: inline-block;
+        width: 20px; height: 20px;
+        border: 3px solid #333;
+        border-top-color: #4fc3f7;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+        margin-right: 8px;
+        vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Validation bar */
+    .validation-bar {
+        background: #111122;
+        padding: 12px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        border-top: 1px solid #222;
+        flex-shrink: 0;
+        flex-wrap: wrap;
+    }
+    .validation-bar .hint {
+        color: #666; font-size: 12px; width: 100%; text-align: center; margin-top: 4px;
+    }
+
+    /* === PROGRESS MINI === */
+    .mini-progress {
+        height: 4px; background: #1a1a2e; flex-shrink: 0;
+    }
+    .mini-progress-bar {
+        height: 100%; background: linear-gradient(90deg, #e94560, #ff6b81);
+        transition: width 0.3s; width: 0%;
+    }
+
+    /* === BOOK TAB === */
+    .book-toolbar {
+        background: #111122;
+        padding: 10px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid #222;
+        flex-shrink: 0;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .book-toolbar .nav-group { display: flex; gap: 8px; align-items: center; }
+    .book-toolbar .page-ind {
+        font-size: 14px; font-weight: bold; color: #e94560; min-width: 100px; text-align: center;
+    }
+    .book-toolbar input[type=text] {
+        padding: 6px 10px; border-radius: 6px; border: 1px solid #444;
+        background: #1a1a2e; color: #ddd; font-size: 13px; width: 180px;
+    }
+    .book-toolbar input[type=number] {
+        padding: 6px 8px; border-radius: 6px; border: 1px solid #444;
+        background: #1a1a2e; color: #ddd; font-size: 13px; width: 60px; text-align: center;
+    }
+    .book-main { flex: 1; display: flex; overflow: hidden; }
+    .search-info { font-size: 11px; color: #888; }
+
+    /* === LOG PANEL === */
+    .log-panel {
+        background: #0f0f1a;
+        border-top: 1px solid #222;
+        max-height: 160px;
+        overflow-y: auto;
+        padding: 10px 16px;
+        font-family: 'Consolas', monospace;
+        font-size: 11px;
+        line-height: 1.4;
+        flex-shrink: 0;
+    }
+    .log-panel .l-info { color: #4fc3f7; }
+    .log-panel .l-ok { color: #66bb6a; }
+    .log-panel .l-warn { color: #ffa726; }
+    .log-panel .l-err { color: #ef5350; }
+    .log-panel .l-eng { color: #80cbc4; }
+    .log-panel .l-sort { color: #ce93d8; }
+
+    /* Page list sidebar */
+    .page-list-sidebar {
+        width: 220px;
+        background: #0d0d1a;
+        border-right: 1px solid #222;
+        overflow-y: auto;
+        flex-shrink: 0;
+    }
+    .page-list-sidebar .pl-title {
+        padding: 10px 12px;
+        font-size: 12px;
+        font-weight: bold;
+        color: #888;
+        border-bottom: 1px solid #1a1a2e;
+        position: sticky;
+        top: 0;
+        background: #0d0d1a;
+        z-index: 1;
+    }
+    .page-list-sidebar .pl-item {
+        padding: 8px 12px;
+        font-size: 12px;
+        cursor: pointer;
+        border-bottom: 1px solid #111;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        transition: background 0.15s;
+    }
+    .page-list-sidebar .pl-item:hover { background: #1a1a2e; }
+    .page-list-sidebar .pl-item.current { background: #1a1a3e; border-left: 3px solid #e94560; }
+    .pl-item .pl-status {
+        width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+    }
+    .pl-status.s-pending { background: #555; }
+    .pl-status.s-processing { background: #42a5f5; }
+    .pl-status.s-waiting { background: #ffa000; }
+    .pl-status.s-approved { background: #4caf50; }
+    .pl-status.s-rejected { background: #ef5350; }
+    .pl-status.s-skipped { background: #888; }
+    .pl-item .pl-name {
+        flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #ccc;
+    }
+    .pl-item .pl-pg { color: #ce93d8; font-size: 10px; }
+
+    /* Zoom */
+    .zoom-btn {
+        padding: 3px 9px; border: 1px solid #444; border-radius: 4px;
+        background: #1a1a2e; color: #ddd; cursor: pointer; font-size: 15px;
+    }
+    .zoom-btn:hover { background: #2a2a4e; }
+
+    /* Keyboard hints */
+    .kbd-bar {
+        background: #0a0a14; padding: 6px 16px; text-align: center;
+        font-size: 10px; color: #444; flex-shrink: 0; border-top: 1px solid #111;
+    }
+    .kbd-bar kbd {
+        background: #1a1a2e; padding: 1px 5px; border-radius: 3px;
+        border: 1px solid #333; color: #777; font-family: monospace;
+    }
+
+    ::-webkit-scrollbar { width: 7px; }
+    ::-webkit-scrollbar-track { background: #0a0a14; }
+    ::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+    <h1>📖 Interactive French→English Book Translator & Validator</h1>
+    <p>All-in-one: OCR → Translate → Validate page-by-page → Sort → Read final book</p>
+</div>
+
+<!-- TABS -->
+<div class="tab-bar">
+    <button class="tab-btn active" data-tab="setup">① Setup</button>
+    <button class="tab-btn" data-tab="translate" id="tabTranslate" disabled>② Translate & Validate</button>
+    <button class="tab-btn" data-tab="book" id="tabBook" disabled>③ Read Final Book</button>
+</div>
+
+<!-- ===================== TAB 1: SETUP ===================== -->
+<div class="tab-panel active" id="panel-setup">
+    <div class="setup-content">
+        <div class="setup-card">
+            <h2>📁 Step 1: Select Image Folder</h2>
+            <p>Pick the folder containing subfolders with French book page images.</p>
+            <button class="btn btn-blue" id="btnPickFolder">📁 Pick Folder</button>
+            <div class="info" id="folderStatus">No folder selected</div>
+        </div>
+        <div class="setup-card">
+            <h2>🔧 Translation Engines</h2>
+            <p>4 engines with auto-failover. Processing is one page at a time with your approval.</p>
+            <div class="engine-row">
+                <span class="eng-badge idle" id="eb-libre">LibreTranslate</span>
+                <span class="eng-badge idle" id="eb-lingva">Lingva</span>
+                <span class="eng-badge idle" id="eb-mymemory">MyMemory</span>
+                <span class="eng-badge idle" id="eb-dict">Dictionary</span>
+            </div>
+        </div>
+        <button class="btn btn-primary" id="btnBegin" disabled style="font-size:18px; padding:16px 50px;">
+            🚀 Begin Page-by-Page Translation
+        </button>
+    </div>
+</div>
+
+<!-- ===================== TAB 2: TRANSLATE ===================== -->
+<div class="tab-panel" id="panel-translate">
+    <div class="translate-toolbar">
+        <div class="page-info" id="trPageInfo">Page 1 / 1 <span class="sub" id="trPageSub"></span></div>
+        <div class="engine-row" style="margin:0">
+            <span class="eng-badge idle" id="eb2-libre">Libre</span>
+            <span class="eng-badge idle" id="eb2-lingva">Lingva</span>
+            <span class="eng-badge idle" id="eb2-mymemory">MyMem</span>
+            <span class="eng-badge idle" id="eb2-dict">Dict</span>
+        </div>
+        <span class="status-chip processing" id="trStatus">Processing...</span>
+    </div>
+    <div class="mini-progress"><div class="mini-progress-bar" id="trProgressBar"></div></div>
+    <div class="translate-main">
+        <!-- Page list sidebar -->
+        <div class="page-list-sidebar" id="pageListSidebar">
+            <div class="pl-title">📄 Pages (discovery order)</div>
+        </div>
+        <!-- Left: Image -->
+        <div class="pane">
+            <div class="pane-head fr">
+                <span>🇫🇷 Original French <span id="trImgPath" style="font-size:10px;color:#555;font-weight:normal;margin-left:8px;"></span></span>
+                <span>
+                    <button class="zoom-btn" id="trZoomOut">−</button>
+                    <button class="zoom-btn" id="trZoomReset">⟳</button>
+                    <button class="zoom-btn" id="trZoomIn">+</button>
+                </span>
+            </div>
+            <div class="pane-body img-pane" id="trImagePane">
+                <img id="trImage" style="display:none;" />
+                <div id="trImageMsg" class="processing-msg">Waiting...</div>
+            </div>
+        </div>
+        <!-- Right: Translation -->
+        <div class="pane">
+            <div class="pane-head en">
+                <span>🇬🇧 English Translation</span>
+                <span id="trEngineUsed" style="font-size:11px;color:#80cbc4;font-weight:normal;"></span>
+            </div>
+            <div class="pane-body txt-pane" id="trTextPane">
+                <textarea class="edit-area" id="trTextArea" disabled placeholder="Translation will appear here..."></textarea>
+            </div>
+        </div>
+    </div>
+    <!-- Validation bar -->
+    <div class="validation-bar" id="validationBar">
+        <button class="btn btn-green btn-sm" id="btnApprove" disabled>✅ Approve & Next</button>
+        <button class="btn btn-orange btn-sm" id="btnRetranslate" disabled>🔄 Re-translate</button>
+        <button class="btn btn-sm" id="btnSkip" disabled style="background:#555;color:#ddd;">⏭ Skip</button>
+        <button class="btn btn-primary btn-sm" id="btnFinalize" disabled>📘 Finalize Book</button>
+        <div class="hint">You can edit the translation text before approving. Press Enter after editing, then Approve.</div>
+    </div>
+    <!-- Log -->
+    <div class="log-panel" id="trLog"></div>
+</div>
+
+<!-- ===================== TAB 3: BOOK ===================== -->
+<div class="tab-panel" id="panel-book">
+    <div class="book-toolbar">
+        <div class="nav-group">
+            <button class="btn btn-sm btn-blue" id="bkFirst">⏮</button>
+            <button class="btn btn-sm btn-blue" id="bkPrev">◀ Prev</button>
+            <span class="page-ind" id="bkPageInd">1 / 1</span>
+            <button class="btn btn-sm btn-blue" id="bkNext">Next ▶</button>
+            <button class="btn btn-sm btn-blue" id="bkLast">⏭</button>
+            <input type="number" id="bkJumpInput" min="1" placeholder="#" />
+            <button class="btn btn-sm btn-blue" id="bkJump">Go</button>
+        </div>
+        <div class="nav-group">
+            <input type="text" id="bkSearchInput" placeholder="Search English text..." />
+            <button class="btn btn-sm btn-blue" id="bkSearch">🔍</button>
+            <button class="btn btn-sm" id="bkSearchNext" style="background:#333;color:#aaa;">Next</button>
+            <span class="search-info" id="bkSearchInfo"></span>
+        </div>
+        <div class="nav-group">
+            <button class="btn btn-sm btn-green" id="bkDownload">💾 Download .txt</button>
+        </div>
+    </div>
+    <div class="book-main" id="bookMain">
+        <!-- Left: sorted image -->
+        <div class="pane">
+            <div class="pane-head fr">
+                <span>🇫🇷 Original (sorted) <span id="bkImgPath" style="font-size:10px;color:#555;font-weight:normal;margin-left:8px;"></span></span>
+                <span>
+                    <button class="zoom-btn" id="bkZoomOut">−</button>
+                    <button class="zoom-btn" id="bkZoomReset">⟳</button>
+                    <button class="zoom-btn" id="bkZoomIn">+</button>
+                </span>
+            </div>
+            <div class="pane-body img-pane">
+                <img id="bkImage" />
+            </div>
+        </div>
+        <!-- Right: sorted text -->
+        <div class="pane">
+            <div class="pane-head en">
+                <span>🇬🇧 English Translation (sorted)</span>
+                <span id="bkPageLabel" style="font-size:11px;color:#ce93d8;font-weight:normal;"></span>
+            </div>
+            <div class="pane-body txt-pane">
+                <div id="bkText" style="font-size:14px;line-height:1.8;white-space:pre-wrap;color:#ddd;max-width:700px;width:100%;"></div>
+            </div>
+        </div>
+    </div>
+    <div class="kbd-bar">
+        <kbd>←</kbd> Prev &nbsp; <kbd>→</kbd> Next &nbsp; <kbd>Home</kbd> First &nbsp; <kbd>End</kbd> Last &nbsp; <kbd>+</kbd>/<kbd>−</kbd> Zoom &nbsp; <kbd>Ctrl+F</kbd> Search
+    </div>
+</div>
+
+<script>
+// ================= GLOBAL STATE =================
+let allImages = [];      // { file, path, name }
+let pages = [];          // { file, path, name, ocrText, translatedText, pageNum, status, objectUrl, discoveryOrder }
+let currentIdx = 0;      // current page in translate tab
+let sortedPages = [];    // after finalization
+let bookIdx = 0;         // current page in book tab
+let imageZoom = 1;
+let bookZoom = 1;
+let tesseractWorker = null;
+let bookText = '';
+let searchMatches = [];
+let searchMI = -1;
+
+// ================= DOM =================
+const $ = id => document.getElementById(id);
+const tabBtns = document.querySelectorAll('.tab-btn');
+const panels = document.querySelectorAll('.tab-panel');
+
+// Tab switching
+tabBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+        if (btn.disabled) return;
+        tabBtns.forEach(b => b.classList.remove('active'));
+        panels.forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        $('panel-' + btn.dataset.tab).classList.add('active');
+    });
+});
+
+// ================= LOGGING =================
+function tlog(msg, cls='l-info') {
+    const d = document.createElement('div');
+    d.className = cls;
+    d.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+    $('trLog').appendChild(d);
+    $('trLog').scrollTop = $('trLog').scrollHeight;
+}
+
+// ================= FOLDER PICK =================
+const IMG_EXTS = ['png','jpg','jpeg','bmp','webp','tiff','tif','gif'];
+
+async function readDir(handle, prefix='') {
+    const files = [];
+    for await (const entry of handle.values()) {
+        const p = prefix ? `${prefix}/${entry.name}` : entry.name;
+        if (entry.kind === 'file') {
+            if (IMG_EXTS.includes(entry.name.split('.').pop().toLowerCase())) {
+                files.push({ file: await entry.getFile(), path: p, name: entry.name });
+            }
+        } else if (entry.kind === 'directory') {
+            files.push(...await readDir(entry, p));
+        }
+    }
+    return files;
+}
+
+$('btnPickFolder').addEventListener('click', async () => {
+    try {
+        const handle = await window.showDirectoryPicker();
+        allImages = await readDir(handle);
+        if (allImages.length === 0) {
+            $('folderStatus').textContent = '⚠ No images found!';
+            $('folderStatus').style.color = '#ef5350';
+            $('btnBegin').disabled = true;
+            return;
+        }
+        $('folderStatus').textContent = `✅ ${allImages.length} images in "${handle.name}"`;
+        $('folderStatus').style.color = '#66bb6a';
+        $('btnBegin').disabled = false;
+    } catch(e) {
+        if (e.name !== 'AbortError') alert(e.message);
+    }
+});
+
+// ================= PAGE NUMBER EXTRACTION =================
+function extractPageNum(filename, ocrText) {
+    const fnNums = filename.replace(/\.[^.]+$/, '').match(/(\d+)/g);
+    let ocrNum = null;
+    if (ocrText) {
+        for (const pat of [/page\s+(\d+)/i, /- (\d+) -/, /— (\d+) —/, /^\s*(\d+)\s*$/m, /\bp\.?\s*(\d+)\b/i]) {
+            const m = ocrText.match(pat);
+            if (m) { ocrNum = parseInt(m[1]); break; }
+        }
+    }
+    let pg = null;
+    if (fnNums && fnNums.length > 0) pg = parseInt(fnNums[fnNums.length - 1]);
+    if (pg === null && ocrNum !== null) pg = ocrNum;
+    return pg;
+}
+
+// ================= TRANSLATION ENGINES =================
+const ENG = {
+    libre:    { ok: true, fails: 0, lastFail: 0 },
+    lingva:   { ok: true, fails: 0, lastFail: 0 },
+    mymemory: { ok: true, fails: 0, lastFail: 0 },
+    dict:     { ok: true, fails: 0, lastFail: 0 },
+};
+
+const LIBRE_URLS = ['https://libretranslate.de','https://translate.argosopentech.com','https://translate.terraprint.co'];
+let libreI = 0;
+async function trLibre(text) {
+    for (let a = 0; a < LIBRE_URLS.length; a++) {
+        try {
+            const r = await fetch(LIBRE_URLS[(libreI+a)%LIBRE_URLS.length]+'/translate', {
+                method:'POST', headers:{'Content-Type':'application/json'},
+                body: JSON.stringify({q:text,source:'fr',target:'en',format:'text'}),
+                signal: AbortSignal.timeout(15000)
+            });
+            if (!r.ok) continue;
+            const d = await r.json();
+            if (d.translatedText) { libreI=(libreI+a)%LIBRE_URLS.length; return d.translatedText; }
+        } catch(e) {}
+    }
+    return null;
+}
+
+const LINGVA_URLS = ['https://lingva.ml','https://lingva.pussthecat.org','https://translate.plausibility.cloud'];
+let lingvaI = 0;
+async function trLingva(text) {
+    for (let a = 0; a < LINGVA_URLS.length; a++) {
+        try {
+            const r = await fetch(`${LINGVA_URLS[(lingvaI+a)%LINGVA_URLS.length]}/api/v1/fr/en/${encodeURIComponent(text)}`,
+                { signal: AbortSignal.timeout(15000) });
+            if (!r.ok) continue;
+            const d = await r.json();
+            if (d.translation) { lingvaI=(lingvaI+a)%LINGVA_URLS.length; return d.translation; }
+        } catch(e) {}
+    }
+    return null;
+}
+
+async function trMyMemory(text) {
+    try {
+        const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=fr|en&de=book_translator@temp.org`,
+            { signal: AbortSignal.timeout(15000) });
+        if (!r.ok) return null;
+        const d = await r.json();
+        if (d.responseData?.translatedText) {
+            const t = d.responseData.translatedText;
+            if (t.toUpperCase().includes('MYMEMORY WARNING')) return null;
+            return t;
+        }
+    } catch(e) {}
+    return null;
+}
+
+// Dictionary fallback
+const DICT = {
+    'section':'section','chapitre':'chapter','propriétés':'properties','projectives':'projective',
+    'diamètre':'diameter','conjugué':'conjugate','conique':'conic','courbe':'curve',
+    'droite':'line','tangente':'tangent','sécante':'secant','corde':'chord',
+    'ellipse':'ellipse','hyperbole':'hyperbola','parabole':'parabola','cercle':'circle',
+    'point':'point','ligne':'line','plan':'plane','surface':'surface','axe':'axis',
+    'centre':'center','rayon':'radius','angle':'angle','sommet':'vertex',
+    'côté':'side','base':'base','figure':'figure','théorème':'theorem',
+    'démonstration':'proof','équation':'equation','solution':'solution','problème':'problem',
+    'le':'the','la':'the','les':'the','un':'a','une':'a','de':'of','du':'of the',
+    'des':'of the','et':'and','ou':'or','mais':'but','donc':'therefore','car':'because',
+    'que':'that','qui':'who','dans':'in','sur':'on','sous':'under','avec':'with',
+    'sans':'without','pour':'for','par':'by','entre':'between','est':'is','sont':'are',
+    'sera':'will be','être':'to be','avoir':'to have','il':'it','elle':'she',
+    'nous':'we','vous':'you','ils':'they','ce':'this','cette':'this','ces':'these',
+    'tout':'all','tous':'all','même':'same','autre':'other','plus':'more','moins':'less',
+    'très':'very','aussi':'also','ne':'not','pas':'not','comme':'like','si':'if',
+    'quand':'when','avant':'before','après':'after','deux':'two','trois':'three',
+    'quatre':'four','cinq':'five','cependant':'however','évidemment':'obviously',
+    'perpendiculaire':'perpendicular','parallèle':'parallel','position':'position',
+    'direction':'direction','déterminer':'determine','construire':'construct',
+    'supposer':'suppose','prouver':'prove','imaginaire':'imaginary','réel':'real',
+    'idéal':'ideal','infini':'infinite','commun':'common','général':'general',
+    'quelconque':'any','nécessaire':'necessary','suffisant':'sufficient',
+    'intérieur':'interior','extérieur':'exterior','égal':'equal',
+    'rapport':'ratio','relation':'relation','propriété':'property',
+    'condition':'condition','résultat':'result','conséquence':'consequence',
+};
+function trDict(text) {
+    return text.split(/(\s+|[.,;:!?()—–\-\"\'«»\[\]])/).map(w => {
+        const l = w.toLowerCase().trim();
+        return DICT[l] || DICT[l.normalize('NFD').replace(/[\u0300-\u036f]/g,'')] || w;
+    }).join('');
+}
+
+function setEB(engine, state) {
+    for (const prefix of ['eb-','eb2-']) {
+        const el = $(prefix + engine);
+        if (el) el.className = 'eng-badge ' + ({active:'on',exhausted:'off'}[state]||'idle');
+    }
+}
+
+function splitChunks(text, max=400) {
+    const lines = text.split('\n');
+    let chunks=[], cur='';
+    for (const ln of lines) {
+        if ((cur+'\n'+ln).length > max && cur) { chunks.push(cur.trim()); cur=ln; }
+        else cur += (cur?'\n':'')+ln;
+    }
+    if (cur.trim()) chunks.push(cur.trim());
+    return chunks;
+}
+
+async function translateFull(text) {
+    if (!text || !text.trim()) return '';
+    const chunks = splitChunks(text, 400);
+    let result = [];
+    let engineUsed = '';
+
+    for (const chunk of chunks) {
+        if (!chunk.trim()) { result.push(''); continue; }
+        let t = null;
+
+        // Retry cooldown
+        const now = Date.now();
+        for (const [k,s] of Object.entries(ENG)) {
+            if (!s.ok && k!=='dict' && (now-s.lastFail)>60000) {
+                s.ok=true; s.fails=0; setEB(k,'idle');
+                tlog(`🔄 Re-enabled ${k}`, 'l-eng');
+            }
+        }
+
+        if (ENG.libre.ok && !t) {
+            setEB('libre','active');
+            t = await trLibre(chunk);
+            if (t) { ENG.libre.fails=0; engineUsed='LibreTranslate'; }
+            else { ENG.libre.fails++; if(ENG.libre.fails>=3){ENG.libre.ok=false;ENG.libre.lastFail=now;setEB('libre','exhausted');tlog('⚠ LibreTranslate exhausted','l-warn');} }
+        }
+        if (ENG.lingva.ok && !t) {
+            setEB('lingva','active');
+            t = await trLingva(chunk);
+            if (t) { ENG.lingva.fails=0; engineUsed='Lingva'; }
+            else { ENG.lingva.fails++; if(ENG.lingva.fails>=3){ENG.lingva.ok=false;ENG.lingva.lastFail=now;setEB('lingva','exhausted');tlog('⚠ Lingva exhausted','l-warn');} }
+        }
+        if (ENG.mymemory.ok && !t) {
+            setEB('mymemory','active');
+            t = await trMyMemory(chunk);
+            if (t) { ENG.mymemory.fails=0; engineUsed='MyMemory'; }
+            else { ENG.mymemory.fails++; if(ENG.mymemory.fails>=2){ENG.mymemory.ok=false;ENG.mymemory.lastFail=now;setEB('mymemory','exhausted');tlog('⚠ MyMemory exhausted','l-warn');} }
+        }
+        if (!t) {
+            setEB('dict','active');
+            t = trDict(chunk);
+            engineUsed = 'Dictionary';
+        }
+        result.push(t || chunk);
+        await new Promise(r => setTimeout(r, 200));
+    }
+
+    $('trEngineUsed').textContent = `via ${engineUsed}`;
+    return result.join('\n');
+}
+
+// ================= BEGIN PROCESSING =================
+$('btnBegin').addEventListener('click', async () => {
+    // Initialize pages array
+    pages = allImages.map((img, i) => ({
+        ...img,
+        ocrText: '',
+        translatedText: '',
+        pageNum: null,
+        status: 'pending', // pending, processing, waiting, approved, rejected, skipped
+        objectUrl: URL.createObjectURL(img.file),
+        discoveryOrder: i
+    }));
+    currentIdx = 0;
+
+    // Switch to translate tab
+    tabBtns.forEach(b => b.classList.remove('active'));
+    panels.forEach(p => p.classList.remove('active'));
+    $('tabTranslate').disabled = false;
+    $('tabTranslate').classList.add('active');
+    $('panel-translate').classList.add('active');
+
+    // Build sidebar
+    rebuildSidebar();
+
+    // Init Tesseract
+    tlog('Initializing Tesseract OCR (French)...', 'l-info');
+    tesseractWorker = await Tesseract.createWorker('fra', 1, { logger: () => {} });
+    tlog('✅ Tesseract ready.', 'l-ok');
+
+    // Process first page
+    processPage(0);
+});
+
+// ================= SIDEBAR =================
+function rebuildSidebar() {
+    const sb = $('pageListSidebar');
+    sb.innerHTML = '<div class="pl-title">📄 Pages (discovery order)</div>';
+    pages.forEach((p, i) => {
+        const item = document.createElement('div');
+        item.className = 'pl-item' + (i === currentIdx ? ' current' : '');
+        item.id = 'pl-' + i;
+        item.innerHTML = `
+            <div class="pl-status s-${p.status}"></div>
+            <div class="pl-name" title="${p.path}">${p.name}</div>
+            <div class="pl-pg">${p.pageNum !== null ? '#'+p.pageNum : ''}</div>
+        `;
+        item.addEventListener('click', () => {
+            if (p.status !== 'pending' && p.status !== 'processing') {
+                currentIdx = i;
+                showPage(i);
+            }
+        });
+        sb.appendChild(item);
+    });
+}
+
+function updateSidebarItem(i) {
+    const el = $('pl-' + i);
+    if (!el) return;
+    const p = pages[i];
+    el.querySelector('.pl-status').className = 'pl-status s-' + p.status;
+    el.querySelector('.pl-pg').textContent = p.pageNum !== null ? '#'+p.pageNum : '';
+    // Current highlight
+    document.querySelectorAll('.pl-item').forEach(x => x.classList.remove('current'));
+    const cur = $('pl-' + currentIdx);
+    if (cur) cur.classList.add('current');
+}
+
+// ================= PROCESS A PAGE =================
+async function processPage(idx) {
+    currentIdx = idx;
+    const pg = pages[idx];
+    pg.status = 'processing';
+    updateSidebarItem(idx);
+
+    // Update UI
+    $('trPageInfo').innerHTML = `Image ${idx+1} / ${pages.length} <span class="sub">${pg.path}</span>`;
+    $('trStatus').className = 'status-chip processing';
+    $('trStatus').textContent = '⏳ Processing...';
+    $('trImgPath').textContent = pg.path;
+    $('trImage').src = pg.objectUrl;
+    $('trImage').style.display = 'block';
+    $('trImage').style.transform = `scale(${imageZoom})`;
+    $('trImage').style.transformOrigin = 'top center';
+    $('trImageMsg').style.display = 'none';
+    $('trTextArea').value = '';
+    $('trTextArea').disabled = true;
+    $('btnApprove').disabled = true;
+    $('btnRetranslate').disabled = true;
+    $('btnSkip').disabled = true;
+    $('trProgressBar').style.width = Math.round(((idx) / pages.length) * 100) + '%';
+
+    // OCR
+    tlog(`📝 OCR: ${pg.path}...`, 'l-info');
+    try {
+        const result = await tesseractWorker.recognize(pg.file);
+        pg.ocrText = result.data.text;
+        tlog(`  ✅ OCR: ${pg.ocrText.length} chars`, 'l-ok');
+    } catch(e) {
+        tlog(`  ❌ OCR failed: ${e.message}`, 'l-err');
+        pg.ocrText = '';
+    }
+
+    // Page number
+    pg.pageNum = extractPageNum(pg.name, pg.ocrText);
+    if (pg.pageNum !== null) tlog(`  🔢 Page #${pg.pageNum}`, 'l-sort');
+    else tlog(`  ⚠ No page number detected`, 'l-warn');
+    updateSidebarItem(idx);
+
+    // Translate
+    tlog(`  🌍 Translating...`, 'l-info');
+    try {
+        pg.translatedText = await translateFull(pg.ocrText);
+        tlog(`  ✅ Translation: ${pg.translatedText.length} chars`, 'l-ok');
+    } catch(e) {
+        tlog(`  ❌ Translation error: ${e.message}`, 'l-err');
+        pg.translatedText = pg.ocrText;
+    }
+
+    // Show for validation
+    pg.status = 'waiting';
+    updateSidebarItem(idx);
+    showPage(idx);
+}
+
+// ================= SHOW PAGE (for review) =================
+function showPage(idx) {
+    const pg = pages[idx];
+    currentIdx = idx;
+
+    $('trPageInfo').innerHTML = `Image ${idx+1} / ${pages.length} <span class="sub">${pg.path}</span>`;
+    $('trImgPath').textContent = pg.path;
+    $('trImage').src = pg.objectUrl;
+    $('trImage').style.display = 'block';
+    $('trImageMsg').style.display = 'none';
+
+    $('trTextArea').value = pg.translatedText || '';
+    $('trTextArea').disabled = (pg.status === 'processing' || pg.status === 'pending');
+
+    const statusMap = {
+        pending: ['processing','⏳ Pending'],
+        processing: ['processing','⏳ Processing...'],
+        waiting: ['waiting','⏸ Awaiting Approval'],
+        approved: ['approved','✅ Approved'],
+        rejected: ['rejected','❌ Rejected'],
+        skipped: ['skipped','⏭ Skipped'],
+    };
+    const [cls, txt] = statusMap[pg.status] || ['processing','...'];
+    $('trStatus').className = 'status-chip ' + cls;
+    $('trStatus').textContent = txt;
+
+    const canAct = (pg.status === 'waiting' || pg.status === 'approved' || pg.status === 'rejected' || pg.status === 'skipped');
+    $('btnApprove').disabled = !canAct;
+    $('btnRetranslate').disabled = !canAct;
+    $('btnSkip').disabled = !canAct;
+
+    // Finalize available when all done
+    const allDone = pages.every(p => p.status === 'approved' || p.status === 'skipped');
+    $('btnFinalize').disabled = !allDone;
+    if (allDone) {
+        $('btnFinalize').style.animation = 'none';
+        $('btnFinalize').style.boxShadow = '0 0 15px #e94560';
+    }
+
+    updateSidebarItem(idx);
+    $('trProgressBar').style.width = Math.round((pages.filter(p => p.status === 'approved' || p.status === 'skipped').length / pages.length) * 100) + '%';
+}
+
+// ================= VALIDATION BUTTONS =================
+$('btnApprove').addEventListener('click', () => {
+    const pg = pages[currentIdx];
+    // Save any edits
+    pg.translatedText = $('trTextArea').value;
+    pg.status = 'approved';
+    tlog(`✅ Page ${currentIdx+1} APPROVED (${pg.path})`, 'l-ok');
+    updateSidebarItem(currentIdx);
+
+    // Find next pending
+    const nextPending = pages.findIndex((p, i) => i > currentIdx && p.status === 'pending');
+    if (nextPending >= 0) {
+        processPage(nextPending);
+    } else {
+        // Check if all done
+        const remaining = pages.findIndex(p => p.status === 'pending');
+        if (remaining >= 0) {
+            processPage(remaining);
+        } else {
+            showPage(currentIdx);
+            tlog('🎉 All pages processed! Click "Finalize Book" to sort and build.', 'l-ok');
+        }
+    }
+});
+
+$('btnRetranslate').addEventListener('click', async () => {
+    const pg = pages[currentIdx];
+    pg.status = 'processing';
+    updateSidebarItem(currentIdx);
+    $('trStatus').className = 'status-chip processing';
+    $('trStatus').textContent = '⏳ Re-translating...';
+    $('trTextArea').disabled = true;
+    $('btnApprove').disabled = true;
+    $('btnRetranslate').disabled = true;
+    $('btnSkip').disabled = true;
+
+    tlog(`🔄 Re-translating page ${currentIdx+1}...`, 'l-info');
+
+    // Reset engine states to retry
+    for (const [k,s] of Object.entries(ENG)) {
+        if (!s.ok) { s.ok=true; s.fails=0; setEB(k,'idle'); }
+    }
+
+    try {
+        pg.translatedText = await translateFull(pg.ocrText);
+        tlog(`  ✅ Re-translation done: ${pg.translatedText.length} chars`, 'l-ok');
+    } catch(e) {
+        tlog(`  ❌ Re-translation failed: ${e.message}`, 'l-err');
+    }
+
+    pg.status = 'waiting';
+    showPage(currentIdx);
+});
+
+$('btnSkip').addEventListener('click', () => {
+    const pg = pages[currentIdx];
+    pg.status = 'skipped';
+    pg.translatedText = $('trTextArea').value || pg.ocrText || '(skipped)';
+    tlog(`⏭ Page ${currentIdx+1} SKIPPED`, 'l-warn');
+    updateSidebarItem(currentIdx);
+
+    const nextPending = pages.findIndex((p, i) => i > currentIdx && p.status === 'pending');
+    if (nextPending >= 0) processPage(nextPending);
+    else {
+        const remaining = pages.findIndex(p => p.status === 'pending');
+        if (remaining >= 0) processPage(remaining);
+        else { showPage(currentIdx); tlog('🎉 All pages done! Click Finalize.', 'l-ok'); }
+    }
+});
+
+// ================= FINALIZE BOOK =================
+$('btnFinalize').addEventListener('click', async () => {
+    tlog('\n═══════════════════════════════════════', 'l-sort');
+    tlog('📑 FINALIZING: Sorting all pages by page number...', 'l-sort');
+
+    const approved = pages.filter(p => p.status === 'approved' || p.status === 'skipped');
+    const withNum = approved.filter(p => p.pageNum !== null);
+    const withoutNum = approved.filter(p => p.pageNum === null);
+    withNum.sort((a, b) => a.pageNum - b.pageNum);
+    withoutNum.sort((a, b) => a.discoveryOrder - b.discoveryOrder);
+    sortedPages = [...withNum, ...withoutNum];
+
+    tlog(`✅ ${withNum.length} pages sorted by number`, 'l-ok');
+    if (withoutNum.length > 0) tlog(`⚠ ${withoutNum.length} pages without number appended`, 'l-warn');
+
+    tlog('\nFinal book order:', 'l-sort');
+    sortedPages.forEach((p, i) => {
+        const lbl = p.pageNum !== null ? `Page ${p.pageNum}` : `(seq ${p.discoveryOrder})`;
+        tlog(`  ${i+1}. ${lbl} — ${p.path}`, 'l-sort');
+    });
+
+    // Build text
+    let lines = [];
+    lines.push('═══════════════════════════════════════════════════════════════');
+    lines.push('              TRANSLATED ENGLISH BOOK');
+    lines.push(`              Generated: ${new Date().toLocaleString()}`);
+    lines.push(`              Total Pages: ${sortedPages.length}`);
+    lines.push('═══════════════════════════════════════════════════════════════');
+    lines.push('');
+
+    sortedPages.forEach((p, i) => {
+        const label = p.pageNum !== null ? `PAGE ${p.pageNum}` : `PAGE (sequence ${i+1})`;
+        lines.push('───────────────────────────────────────────');
+        lines.push(`  ${label}`);
+        lines.push(`  Source: ${p.path}`);
+        lines.push('───────────────────────────────────────────');
+        lines.push('');
+        lines.push(p.translatedText || '(empty)');
+        lines.push('');
+        lines.push('');
+    });
+
+    lines.push('═══════════════════════════════════════════════════════════════');
+    lines.push('                        END OF BOOK');
+    lines.push('═══════════════════════════════════════════════════════════════');
+    bookText = lines.join('\n');
+
+    // Enable book tab
+    $('tabBook').disabled = false;
+    bookIdx = 0;
+
+    // Switch to book tab
+    tabBtns.forEach(b => b.classList.remove('active'));
+    panels.forEach(p => p.classList.remove('active'));
+    $('tabBook').classList.add('active');
+    $('panel-book').classList.add('active');
+
+    renderBookPage();
+    tlog('📘 Book finalized! Switched to Read tab.', 'l-ok');
+
+    // Terminate tesseract
+    if (tesseractWorker) { await tesseractWorker.terminate(); tesseractWorker = null; }
+});
+
+// ================= BOOK TAB =================
+function renderBookPage() {
+    if (sortedPages.length === 0) return;
+    const pg = sortedPages[bookIdx];
+
+    $('bkImage').src = pg.objectUrl;
+    $('bkImgPath').textContent = pg.path + (pg.pageNum !== null ? ` (page #${pg.pageNum})` : '');
+    $('bkImage').style.transform = `scale(${bookZoom})`;
+    $('bkImage').style.transformOrigin = 'top center';
+
+    const raw = pg.translatedText || '(empty)';
+    const q = $('bkSearchInput').value.trim();
+    if (q && searchMatches.length > 0) {
+        const esc = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const safe = raw.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        $('bkText').innerHTML = safe.replace(new RegExp(`(${esc})`,'gi'), '<mark style="background:#e94560;color:white;padding:1px 3px;border-radius:3px;">$1</mark>');
+    } else {
+        $('bkText').textContent = raw;
+    }
+
+    const label = pg.pageNum !== null ? `Book page #${pg.pageNum}` : `Sequence ${bookIdx+1}`;
+    $('bkPageLabel').textContent = label;
+    $('bkPageInd').textContent = `${bookIdx+1} / ${sortedPages.length}`;
+
+    $('bkPrev').disabled = bookIdx <= 0;
+    $('bkFirst').disabled = bookIdx <= 0;
+    $('bkNext').disabled = bookIdx >= sortedPages.length - 1;
+    $('bkLast').disabled = bookIdx >= sortedPages.length - 1;
+}
+
+$('bkPrev').addEventListener('click', () => { if (bookIdx > 0) { bookIdx--; renderBookPage(); } });
+$('bkNext').addEventListener('click', () => { if (bookIdx < sortedPages.length-1) { bookIdx++; renderBookPage(); } });
+$('bkFirst').addEventListener('click', () => { bookIdx = 0; renderBookPage(); });
+$('bkLast').addEventListener('click', () => { bookIdx = sortedPages.length-1; renderBookPage(); });
+$('bkJump').addEventListener('click', () => {
+    const v = parseInt($('bkJumpInput').value);
+    if (v >= 1 && v <= sortedPages.length) { bookIdx = v-1; renderBookPage(); }
+});
+$('bkJumpInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('bkJump').click(); });
+
+// Search
+$('bkSearch').addEventListener('click', doBookSearch);
+$('bkSearchInput').addEventListener('keydown', e => { if (e.key === 'Enter') doBookSearch(); });
+$('bkSearchNext').addEventListener('click', () => {
+    if (searchMatches.length === 0) return;
+    searchMI = (searchMI + 1) % searchMatches.length;
+    bookIdx = searchMatches[searchMI];
+    $('bkSearchInfo').textContent = `${searchMI+1}/${searchMatches.length}`;
+    renderBookPage();
+});
+function doBookSearch() {
+    const q = $('bkSearchInput').value.trim().toLowerCase();
+    searchMatches = []; searchMI = -1;
+    if (!q) { $('bkSearchInfo').textContent = ''; renderBookPage(); return; }
+    sortedPages.forEach((p, i) => { if ((p.translatedText||'').toLowerCase().includes(q)) searchMatches.push(i); });
+    if (searchMatches.length === 0) { $('bkSearchInfo').textContent = 'No results'; $('bkSearchInfo').style.color = '#ef5350'; }
+    else { searchMI = 0; bookIdx = searchMatches[0]; $('bkSearchInfo').textContent = `1/${searchMatches.length}`; $('bkSearchInfo').style.color = '#66bb6a'; renderBookPage(); }
+}
+
+// Download
+$('bkDownload').addEventListener('click', () => {
+    if (!bookText) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([bookText], {type:'text/plain;charset=utf-8'}));
+    a.download = 'Translated_English_Book.txt';
+    a.click();
+});
+
+// Zoom translate tab
+$('trZoomIn').addEventListener('click', () => { imageZoom = Math.min(imageZoom+0.25, 5); $('trImage').style.transform = `scale(${imageZoom})`; });
+$('trZoomOut').addEventListener('click', () => { imageZoom = Math.max(imageZoom-0.25, 0.25); $('trImage').style.transform = `scale(${imageZoom})`; });
+$('trZoomReset').addEventListener('click', () => { imageZoom = 1; $('trImage').style.transform = 'scale(1)'; });
+
+// Zoom book tab
+$('bkZoomIn').addEventListener('click', () => { bookZoom = Math.min(bookZoom+0.25, 5); $('bkImage').style.transform = `scale(${bookZoom})`; $('bkImage').style.transformOrigin = 'top center'; });
+$('bkZoomOut').addEventListener('click', () => { bookZoom = Math.max(bookZoom-0.25, 0.25); $('bkImage').style.transform = `scale(${bookZoom})`; });
+$('bkZoomReset').addEventListener('click', () => { bookZoom = 1; $('bkImage').style.transform = 'scale(1)'; });
+
+// Keyboard shortcuts (book tab)
+document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    const bookActive = $('panel-book').classList.contains('active');
+    if (bookActive) {
+        if (e.key === 'ArrowLeft') { $('bkPrev').click(); e.preventDefault(); }
+        else if (e.key === 'ArrowRight') { $('bkNext').click(); e.preventDefault(); }
+        else if (e.key === 'Home') { $('bkFirst').click(); e.preventDefault(); }
+        else if (e.key === 'End') { $('bkLast').click(); e.preventDefault(); }
+        else if (e.key === '+' || e.key === '=') $('bkZoomIn').click();
+        else if (e.key === '-') $('bkZoomOut').click();
+        else if (e.key === 'f' && e.ctrlKey) { e.preventDefault(); $('bkSearchInput').focus(); }
+    }
+});
+</script>
+</body>
+</html>

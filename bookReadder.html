@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Book Translator V3</title>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+body {
+    font-family: 'Segoe UI', Tahoma, sans-serif;
+    background: #0a0a14; color: #e0e0e0;
+    display: flex; flex-direction: column; height: 100vh;
+}
+.hdr {
+    background: linear-gradient(135deg, #1a1a2e, #16213e);
+    padding: 10px 20px; text-align: center;
+    border-bottom: 2px solid #0f3460; flex: 0 0 auto;
+}
+.hdr h1 { font-size: 18px; color: #e94560; }
+.hdr p { color: #666; font-size: 10px; margin-top: 1px; }
+.tabs {
+    display: flex; background: #111122;
+    border-bottom: 1px solid #222; flex: 0 0 auto;
+}
+.tbtn {
+    flex: 1; padding: 9px; text-align: center; font-size: 12px;
+    font-weight: 600; cursor: pointer; border: none;
+    background: transparent; color: #888;
+    border-bottom: 3px solid transparent;
+}
+.tbtn:hover { color: #ccc; background: #1a1a2e; }
+.tbtn.on { color: #e94560; border-bottom-color: #e94560; background: #13132a; }
+.tbtn:disabled { opacity: 0.3; cursor: not-allowed; }
+.tpanel {
+    display: none; flex: 1 1 0;
+    flex-direction: column; overflow: hidden; min-height: 0;
+}
+.tpanel.on { display: flex; }
+.setup-area {
+    padding: 20px; display: flex; flex-direction: column;
+    align-items: center; gap: 14px; flex: 1;
+    justify-content: center; overflow-y: auto;
+}
+.card {
+    background: #1a1a2e; border: 1px solid #333;
+    border-radius: 12px; padding: 20px 28px;
+    text-align: center; max-width: 520px; width: 100%;
+}
+.card h2 { color: #e94560; font-size: 16px; margin-bottom: 6px; }
+.card p { color: #888; font-size: 11px; margin-bottom: 10px; }
+.card .nfo { color: #4fc3f7; font-size: 12px; font-weight: 700; margin-top: 6px; }
+.bt {
+    padding: 8px 20px; border: none; border-radius: 7px;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    display: inline-block;
+}
+.bt:disabled { opacity: 0.35; cursor: not-allowed; }
+.bt1 { background: #e94560; color: #fff; }
+.bt1:hover:not(:disabled) { background: #ff6b81; }
+.bt2 { background: #0f3460; color: #ddd; }
+.bt2:hover:not(:disabled) { background: #1a5a9a; }
+.bt3 { background: #1b9e4b; color: #fff; }
+.bt3:hover:not(:disabled) { background: #25c964; }
+.bt4 { background: #e65100; color: #fff; }
+.bt4:hover:not(:disabled) { background: #ff7043; }
+.bt5 { background: #c62828; color: #fff; }
+.bt5:hover:not(:disabled) { background: #e53935; }
+.bts { padding: 6px 12px; font-size: 11px; }
+.erow {
+    display: flex; gap: 5px; justify-content: center;
+    flex-wrap: wrap; margin: 6px 0;
+}
+.ebdg {
+    padding: 2px 8px; border-radius: 20px;
+    font-size: 9px; font-weight: 600; border: 1px solid #333;
+}
+.ebdg.eon { background: #1b5e20; border-color: #4caf50; color: #c8e6c9; }
+.ebdg.eoff { background: #4a1515; border-color: #ef5350; color: #ffcdd2; }
+.ebdg.eidle { background: #1a1a2e; border-color: #444; color: #888; }
+.tbar {
+    background: #111122; padding: 6px 12px; display: flex;
+    align-items: center; justify-content: space-between;
+    border-bottom: 1px solid #222; flex: 0 0 auto;
+    flex-wrap: wrap; gap: 4px;
+}
+.pginfo { font-size: 12px; font-weight: 700; color: #e94560; }
+.schip {
+    padding: 2px 10px; border-radius: 20px;
+    font-size: 10px; font-weight: 600;
+}
+.schip.spr { background: #1a237e; color: #90caf9; border: 1px solid #42a5f5; }
+.schip.swt { background: #4a3800; color: #ffe082; border: 1px solid #ffa000; }
+.schip.sok { background: #1b5e20; color: #c8e6c9; border: 1px solid #4caf50; }
+.schip.ssk { background: #333; color: #aaa; border: 1px solid #666; }
+.cinfo { font-size: 9px; color: #80cbc4; }
+.mprog { height: 3px; background: #1a1a2e; flex: 0 0 auto; }
+.mprogb {
+    height: 100%; background: linear-gradient(90deg, #e94560, #ff6b81);
+    transition: width 0.3s; width: 0;
+}
+.tmain {
+    flex: 1 1 0; display: flex; overflow: hidden; min-height: 0;
+}
+.pn {
+    flex: 1; display: flex; flex-direction: column;
+    overflow: hidden; min-height: 0;
+}
+.pn + .pn { border-left: 2px solid #1a1a2e; }
+.phd {
+    padding: 5px 10px; font-size: 11px; font-weight: 700;
+    flex: 0 0 auto; display: flex; align-items: center;
+    justify-content: space-between; background: #13132a;
+}
+.phd.pfr { color: #4fc3f7; border-bottom: 2px solid #0f3460; }
+.phd.pen { color: #66bb6a; border-bottom: 2px solid #1b5e20; }
+.pbd {
+    flex: 1 1 0; overflow-y: auto; padding: 10px;
+    min-height: 0; display: flex;
+    align-items: flex-start; justify-content: center;
+}
+.pbd.pimg { background: #0d0d18; }
+.pbd.pimg img {
+    max-width: 100%; object-fit: contain;
+    border-radius: 4px; border: 1px solid #333;
+}
+.pbd.ptxt { background: #0f0f1a; }
+.edta {
+    width: 100%; height: 100%; min-height: 200px;
+    background: #0f0f1a; border: 1px solid #333;
+    border-radius: 6px; padding: 12px; color: #ddd;
+    font-family: 'Segoe UI', sans-serif; font-size: 13px;
+    line-height: 1.7; resize: none; outline: 0;
+}
+.edta:focus { border-color: #4fc3f7; }
+.edta:disabled { opacity: 0.6; }
+.vbar {
+    background: #111122; padding: 8px 12px; display: flex;
+    align-items: center; justify-content: center; gap: 8px;
+    border-top: 1px solid #333; flex: 0 0 auto; flex-wrap: wrap;
+}
+.sb {
+    width: 180px; background: #0d0d1a; border-right: 1px solid #222;
+    overflow-y: auto; flex: 0 0 auto;
+}
+.sb .sbt {
+    padding: 6px 8px; font-size: 10px; font-weight: 700; color: #888;
+    border-bottom: 1px solid #1a1a2e; position: sticky; top: 0;
+    background: #0d0d1a; z-index: 1;
+}
+.si {
+    padding: 5px 8px; font-size: 10px; cursor: pointer;
+    border-bottom: 1px solid #111; display: flex;
+    align-items: center; gap: 5px;
+}
+.si:hover { background: #1a1a2e; }
+.si.cur { background: #1a1a3e; border-left: 3px solid #e94560; }
+.sd { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.sd.xpend { background: #555; }
+.sd.xproc { background: #42a5f5; animation: pls 1s infinite; }
+.sd.xwait { background: #ffa000; }
+.sd.xok { background: #4caf50; }
+.sd.xskip { background: #888; }
+@keyframes pls { 0%,100%{opacity:1} 50%{opacity:0.3} }
+.sn {
+    flex: 1; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; color: #bbb;
+}
+.spg { color: #ce93d8; font-size: 8px; }
+.zb {
+    padding: 1px 7px; border: 1px solid #444; border-radius: 3px;
+    background: #1a1a2e; color: #ddd; cursor: pointer; font-size: 13px;
+}
+.zb:hover { background: #2a2a4e; }
+.lp {
+    background: #0f0f1a; border-top: 1px solid #222;
+    height: 90px; overflow-y: auto; padding: 4px 10px;
+    font-family: Consolas, monospace; font-size: 9px;
+    line-height: 1.3; flex: 0 0 auto;
+}
+.lp .li { color: #4fc3f7; }
+.lp .lo { color: #66bb6a; }
+.lp .lw { color: #ffa726; }
+.lp .le { color: #ef5350; }
+.lp .ln { color: #80cbc4; }
+.lp .ls { color: #ce93d8; }
+.bkt {
+    background: #111122; padding: 6px 12px; display: flex;
+    align-items: center; justify-content: space-between;
+    border-bottom: 1px solid #222; flex: 0 0 auto;
+    flex-wrap: wrap; gap: 4px;
+}
+.ng { display: flex; gap: 5px; align-items: center; }
+.bkt .pgi {
+    font-size: 12px; font-weight: 700; color: #e94560;
+    min-width: 70px; text-align: center;
+}
+.bkt input[type=text] {
+    padding: 4px 7px; border-radius: 5px; border: 1px solid #444;
+    background: #1a1a2e; color: #ddd; font-size: 11px; width: 140px;
+}
+.bkt input[type=number] {
+    padding: 4px 5px; border-radius: 5px; border: 1px solid #444;
+    background: #1a1a2e; color: #ddd; font-size: 11px; width: 45px;
+    text-align: center;
+}
+.bkm { flex: 1 1 0; display: flex; overflow: hidden; min-height: 0; }
+.sinf { font-size: 9px; color: #888; }
+.kb {
+    background: #0a0a14; padding: 4px 10px; text-align: center;
+    font-size: 8px; color: #444; flex: 0 0 auto;
+    border-top: 1px solid #111;
+}
+.kb kbd {
+    background: #1a1a2e; padding: 1px 3px; border-radius: 2px;
+    border: 1px solid #333; color: #666; font-family: monospace;
+}
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: #0a0a14; }
+::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div class="hdr">
+    <h1>Interactive French to English Book Translator V3</h1>
+    <p>Google Translate + MyMemory + Dictionary | 8s timeouts | Force-skip if stuck</p>
+</div>
+
+<div class="tabs">
+    <button class="tbtn on" id="t1b" data-t="1">Setup</button>
+    <button class="tbtn" id="t2b" data-t="2" disabled>Translate and Validate</button>
+    <button class="tbtn" id="t3b" data-t="3" disabled>Read Final Book</button>
+</div>
+
+<div class="tpanel on" id="tp1">
+    <div class="setup-area">
+        <div class="card">
+            <h2>Select Image Folder</h2>
+            <p>Pick the root folder with French book page images (scans subfolders).</p>
+            <button class="bt bt2" id="pickBtn">Pick Folder</button>
+            <div class="nfo" id="fStat">No folder selected</div>
+        </div>
+        <div class="card">
+            <h2>Translation Engines</h2>
+            <p>3 engines with auto-failover. 8s timeout each. 30s max per chunk.</p>
+            <div class="erow">
+                <span class="ebdg eidle" id="e1a">Google Translate</span>
+                <span class="ebdg eidle" id="e1b">MyMemory</span>
+                <span class="ebdg eidle" id="e1c">Dictionary</span>
+            </div>
+        </div>
+        <button class="bt bt1" id="goBtn" disabled style="font-size:16px;padding:12px 40px">Begin Translation</button>
+    </div>
+</div>
+
+<div class="tpanel" id="tp2">
+    <div class="tbar">
+        <div class="pginfo" id="piTxt">Image 1/1</div>
+        <div class="erow" style="margin:0">
+            <span class="ebdg eidle" id="e2a">Google</span>
+            <span class="ebdg eidle" id="e2b">MyMem</span>
+            <span class="ebdg eidle" id="e2c">Dict</span>
+        </div>
+        <span class="cinfo" id="chunkTxt"></span>
+        <span class="schip spr" id="stChip">Ready</span>
+    </div>
+    <div class="mprog"><div class="mprogb" id="progB"></div></div>
+    <div class="vbar" id="valBar">
+        <button class="bt bt3 bts" id="okBtn" disabled>Approve and Next</button>
+        <button class="bt bt4 bts" id="reBtn" disabled>Re-translate</button>
+        <button class="bt bts" id="skBtn" disabled style="background:#555;color:#ddd">Skip</button>
+        <button class="bt bt5 bts" id="fsBtn" disabled>Force-Skip Chunk</button>
+        <button class="bt bt1 bts" id="finBtn" disabled>Finalize and Sort Book</button>
+    </div>
+    <div class="tmain">
+        <div class="sb" id="sbEl"><div class="sbt">Pages</div></div>
+        <div class="pn">
+            <div class="phd pfr">
+                <span>French Original <span id="imgPth" style="font-size:8px;color:#555;font-weight:400;margin-left:4px"></span></span>
+                <span>
+                    <button class="zb" id="ziO">-</button>
+                    <button class="zb" id="ziR">o</button>
+                    <button class="zb" id="ziI">+</button>
+                </span>
+            </div>
+            <div class="pbd pimg">
+                <img id="imgEl" style="display:none" />
+                <div id="imgMsg" style="color:#555;font-style:italic;padding:40px">Waiting...</div>
+            </div>
+        </div>
+        <div class="pn">
+            <div class="phd pen">
+                <span>English Translation</span>
+                <span id="engTxt" style="font-size:9px;color:#80cbc4;font-weight:400"></span>
+            </div>
+            <div class="pbd ptxt">
+                <textarea class="edta" id="txArea" disabled placeholder="Translation appears here. You can edit before approving."></textarea>
+            </div>
+        </div>
+    </div>
+    <div class="lp" id="logEl"></div>
+</div>
+
+<div class="tpanel" id="tp3">
+    <div class="bkt">
+        <div class="ng">
+            <button class="bt bts bt2" id="bkFr">First</button>
+            <button class="bt bts bt2" id="bkPv">Prev</button>
+            <span class="pgi" id="bkInd">1/1</span>
+            <button class="bt bts bt2" id="bkNx">Next</button>
+            <button class="bt bts bt2" id="bkLa">Last</button>
+            <input type="number" id="bkJI" min="1" placeholder="#" />
+            <button class="bt bts bt2" id="bkJB">Go</button>
+        </div>
+        <div class="ng">
+            <input type="text" id="bkSI" placeholder="Search English..." />
+            <button class="bt bts bt2" id="bkSB">Search</button>
+            <button class="bt bts" id="bkSN" style="background:#333;color:#aaa">Next</button>
+            <span class="sinf" id="bkSR"></span>
+        </div>
+        <div class="ng">
+            <button class="bt bts bt4" id="bkSort">Re-Sort by Page#</button>
+            <button class="bt bts bt3" id="bkDL">Download .txt</button>
+        </div>
+    </div>
+    <div class="bkm">
+        <div class="pn">
+            <div class="phd pfr">
+                <span>French (sorted) <span id="bkIP" style="font-size:8px;color:#555;font-weight:400;margin-left:4px"></span></span>
+                <span>
+                    <button class="zb" id="bkZO">-</button>
+                    <button class="zb" id="bkZR">o</button>
+                    <button class="zb" id="bkZI">+</button>
+                </span>
+            </div>
+            <div class="pbd pimg"><img id="bkImg" /></div>
+        </div>
+        <div class="pn">
+            <div class="phd pen">
+                <span>English (sorted)</span>
+                <span id="bkPL" style="font-size:9px;color:#ce93d8;font-weight:400"></span>
+            </div>
+            <div class="pbd ptxt" style="padding:12px">
+                <div id="bkTx" style="font-size:13px;line-height:1.7;white-space:pre-wrap;color:#ddd;max-width:700px;width:100%"></div>
+            </div>
+        </div>
+    </div>
+    <div class="kb">
+        <kbd>Left</kbd> Prev <kbd>Right</kbd> Next <kbd>Home</kbd> First <kbd>End</kbd> Last <kbd>+/-</kbd> Zoom
+    </div>
+</div>
+
+<script>
+var allImgs = [];
+var pages = [];
+var curI = 0;
+var sorted = [];
+var bkI = 0;
+var iZoom = 1;
+var bZoom = 1;
+var ocrWorker = null;
+var bookTxt = "";
+var searchM = [];
+var searchI = -1;
+var forceSkipFn = null;
+var IMGEX = ["png","jpg","jpeg","bmp","webp","tiff","tif","gif"];
+
+function gel(id) { return document.getElementById(id); }
+
+// TABS
+document.querySelectorAll(".tbtn").forEach(function(b) {
+    b.addEventListener("click", function() {
+        if (b.disabled) return;
+        document.querySelectorAll(".tbtn").forEach(function(x) { x.classList.remove("on"); });
+        document.querySelectorAll(".tpanel").forEach(function(x) { x.classList.remove("on"); });
+        b.classList.add("on");
+        gel("tp" + b.getAttribute("data-t")).classList.add("on");
+    });
+});
+
+// LOG
+function L(msg, cls) {
+    var d = document.createElement("div");
+    d.className = cls || "li";
+    d.textContent = "[" + new Date().toLocaleTimeString() + "] " + msg;
+    gel("logEl").appendChild(d);
+    gel("logEl").scrollTop = 999999;
+}
+
+// READ FOLDER
+async function readDir(handle, prefix) {
+    var files = [];
+    prefix = prefix || "";
+    for await (var entry of handle.values()) {
+        var path = prefix ? (prefix + "/" + entry.name) : entry.name;
+        if (entry.kind === "file") {
+            var ext = entry.name.split(".").pop().toLowerCase();
+            if (IMGEX.indexOf(ext) >= 0) {
+                var file = await entry.getFile();
+                files.push({ file: file, path: path, name: entry.name });
+            }
+        } else if (entry.kind === "directory") {
+            var sub = await readDir(entry, path);
+            files = files.concat(sub);
+        }
+    }
+    return files;
+}
+
+gel("pickBtn").addEventListener("click", async function() {
+    try {
+        var handle = await window.showDirectoryPicker();
+        allImgs = await readDir(handle, "");
+        if (allImgs.length === 0) {
+            gel("fStat").textContent = "No images found!";
+            gel("fStat").style.color = "#ef5350";
+            gel("goBtn").disabled = true;
+            return;
+        }
+        gel("fStat").textContent = allImgs.length + " images found";
+        gel("fStat").style.color = "#66bb6a";
+        gel("goBtn").disabled = false;
+    } catch(e) {
+        if (e.name !== "AbortError") alert(e.message);
+    }
+});
+
+// PAGE NUMBER
+function getPageNum(fn, ocr) {
+    var nums = fn.replace(/\.[^.]+$/, "").match(/(\d+)/g);
+    var op = null;
+    if (ocr) {
+        var pats = [/page\s+(\d+)/i, /- (\d+) -/, /^\s*(\d+)\s*$/m];
+        for (var i = 0; i < pats.length; i++) {
+            var m = ocr.match(pats[i]);
+            if (m) { op = parseInt(m[1]); break; }
+        }
+    }
+    var r = null;
+    if (nums && nums.length > 0) r = parseInt(nums[nums.length - 1]);
+    if (r === null && op !== null) r = op;
+    return r;
+}
+
+// ENGINES
+var ENG = {
+    google: { ok: true, fails: 0, lastFail: 0 },
+    mymem: { ok: true, fails: 0, lastFail: 0 },
+    dict: { ok: true, fails: 0, lastFail: 0 }
+};
+
+function setBadge(nm, st) {
+    var mp = { google: ["e1a","e2a"], mymem: ["e1b","e2b"], dict: ["e1c","e2c"] };
+    var ids = mp[nm] || [];
+    var c = "ebdg " + (st === "on" ? "eon" : st === "off" ? "eoff" : "eidle");
+    ids.forEach(function(id) { var e = gel(id); if (e) e.className = c; });
+}
+
+async function trGoogle(text) {
+    try {
+        var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=fr&tl=en&dt=t&q=" + encodeURIComponent(text);
+        var ct = new AbortController();
+        var tm = setTimeout(function() { ct.abort(); }, 8000);
+        var r = await fetch(url, { signal: ct.signal });
+        clearTimeout(tm);
+        if (!r.ok) return null;
+        var d = await r.json();
+        if (Array.isArray(d) && Array.isArray(d[0])) {
+            var o = "";
+            for (var i = 0; i < d[0].length; i++) {
+                if (Array.isArray(d[0][i]) && d[0][i][0]) o += d[0][i][0];
+            }
+            if (o.trim()) return o;
+        }
+    } catch(e) {}
+    return null;
+}
+
+async function trMyMem(text) {
+    try {
+        var url = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(text) + "&langpair=fr|en&de=booktr@temp.org";
+        var ct = new AbortController();
+        var tm = setTimeout(function() { ct.abort(); }, 8000);
+        var r = await fetch(url, { signal: ct.signal });
+        clearTimeout(tm);
+        if (!r.ok) return null;
+        var d = await r.json();
+        if (d.responseData && d.responseData.translatedText) {
+            var t = d.responseData.translatedText;
+            if (t.toUpperCase().indexOf("MYMEMORY WARNING") >= 0) return null;
+            return t;
+        }
+    } catch(e) {}
+    return null;
+}
+
+// DICTIONARY
+var DICT = {};
+(function() {
+    var p = [
+        ["section","section"],["chapitre","chapter"],["diametre","diameter"],
+        ["conjugue","conjugate"],["conique","conic"],["courbe","curve"],
+        ["droite","line"],["tangente","tangent"],["secante","secant"],
+        ["corde","chord"],["ellipse","ellipse"],["hyperbole","hyperbola"],
+        ["parabole","parabola"],["cercle","circle"],["point","point"],
+        ["ligne","line"],["plan","plane"],["surface","surface"],["axe","axis"],
+        ["centre","center"],["rayon","radius"],["angle","angle"],
+        ["sommet","vertex"],["figure","figure"],["theoreme","theorem"],
+        ["equation","equation"],["solution","solution"],["probleme","problem"],
+        ["le","the"],["la","the"],["les","the"],["un","a"],["une","a"],
+        ["de","of"],["du","of the"],["des","of the"],["et","and"],
+        ["ou","or"],["mais","but"],["donc","therefore"],["car","because"],
+        ["que","that"],["qui","who"],["dans","in"],["sur","on"],
+        ["sous","under"],["avec","with"],["sans","without"],["pour","for"],
+        ["par","by"],["entre","between"],["est","is"],["sont","are"],
+        ["il","it"],["elle","she"],["nous","we"],["vous","you"],
+        ["ils","they"],["ce","this"],["cette","this"],["ces","these"],
+        ["tout","all"],["tous","all"],["meme","same"],["autre","other"],
+        ["plus","more"],["moins","less"],["tres","very"],["aussi","also"],
+        ["ne","not"],["pas","not"],["comme","like"],["si","if"],
+        ["quand","when"],["avant","before"],["apres","after"],
+        ["deux","two"],["trois","three"],["quatre","four"],["cinq","five"],
+        ["cependant","however"],["evidemment","obviously"],
+        ["perpendiculaire","perpendicular"],["parallele","parallel"],
+        ["position","position"],["direction","direction"],
+        ["determiner","determine"],["supposer","suppose"],
+        ["prouver","prove"],["imaginaire","imaginary"],["reel","real"],
+        ["ideal","ideal"],["infini","infinite"],["commun","common"],
+        ["general","general"],["quelconque","any"],
+        ["necessaire","necessary"],["suffisant","sufficient"],
+        ["interieur","interior"],["exterieur","exterior"],
+        ["egal","equal"],["rapport","ratio"],["propriete","property"],
+        ["condition","condition"],["resultat","result"],
+        ["consequence","consequence"]
+    ];
+    for (var i = 0; i < p.length; i++) {
+        DICT[p[i][0]] = p[i][1];
+    }
+})();
+
+function trDict(text) {
+    var parts = text.split(/(\s+|[.,;:!?()\-\[\]])/);
+    var r = "";
+    for (var i = 0; i < parts.length; i++) {
+        var w = parts[i];
+        var lo = w.toLowerCase().trim();
+        var cl = lo.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        if (DICT[lo]) r += DICT[lo];
+        else if (DICT[cl]) r += DICT[cl];
+        else r += w;
+    }
+    return r;
+}
+
+// SPLIT CHUNKS
+function splitChunks(text, mx) {
+    mx = mx || 400;
+    var lines = text.split("\n");
+    var chunks = [];
+    var cur = "";
+    for (var i = 0; i < lines.length; i++) {
+        var ln = lines[i];
+        if ((cur + "\n" + ln).length > mx && cur.length > 0) {
+            chunks.push(cur.trim());
+            cur = ln;
+        } else {
+            cur += (cur ? "\n" : "") + ln;
+        }
+    }
+    if (cur.trim()) chunks.push(cur.trim());
+    return chunks;
+}
+
+// TRANSLATE
+async function translateAll(text) {
+    if (!text || !text.trim()) return "";
+    var chunks = splitChunks(text, 400);
+    var results = [];
+    var engUsed = "";
+
+    for (var ci = 0; ci < chunks.length; ci++) {
+        var chunk = chunks[ci];
+        gel("chunkTxt").textContent = "Chunk " + (ci + 1) + "/" + chunks.length;
+        if (!chunk.trim()) { results.push(""); continue; }
+
+        var now = Date.now();
+        var ks = ["google", "mymem"];
+        for (var ki = 0; ki < ks.length; ki++) {
+            var k = ks[ki];
+            if (!ENG[k].ok && (now - ENG[k].lastFail) > 45000) {
+                ENG[k].ok = true;
+                ENG[k].fails = 0;
+                setBadge(k, "idle");
+                L("Re-enabled " + k, "ln");
+            }
+        }
+
+        var work = async function() {
+            var t = null;
+            if (ENG.google.ok && t === null) {
+                setBadge("google", "on");
+                t = await trGoogle(chunk);
+                if (t) { ENG.google.fails = 0; engUsed = "Google"; }
+                else {
+                    ENG.google.fails++;
+                    if (ENG.google.fails >= 3) {
+                        ENG.google.ok = false;
+                        ENG.google.lastFail = Date.now();
+                        setBadge("google", "off");
+                        L("Google exhausted", "lw");
+                    }
+                }
+            }
+            if (ENG.mymem.ok && t === null) {
+                setBadge("mymem", "on");
+                t = await trMyMem(chunk);
+                if (t) { ENG.mymem.fails = 0; engUsed = "MyMemory"; }
+                else {
+                    ENG.mymem.fails++;
+                    if (ENG.mymem.fails >= 2) {
+                        ENG.mymem.ok = false;
+                        ENG.mymem.lastFail = Date.now();
+                        setBadge("mymem", "off");
+                        L("MyMemory exhausted", "lw");
+                    }
+                }
+            }
+            if (t === null) {
+                setBadge("dict", "on");
+                t = trDict(chunk);
+                engUsed = "Dictionary";
+            }
+            return t;
+        };
+
+        var fp = new Promise(function(res) { forceSkipFn = res; });
+        var tp = new Promise(function(res) { setTimeout(function() { res(null); }, 30000); });
+        var translated = await Promise.race([
+            work(),
+            fp.then(function() { L("Force-skipped!", "lw"); return null; }),
+            tp.then(function() { L("30s timeout", "lw"); return null; })
+        ]);
+        forceSkipFn = null;
+        results.push(translated || chunk);
+        await new Promise(function(r) { setTimeout(r, 100); });
+    }
+
+    gel("chunkTxt").textContent = "";
+    gel("engTxt").textContent = "via " + engUsed;
+    return results.join("\n");
+}
+
+// FORCE SKIP
+gel("fsBtn").addEventListener("click", function() {
+    if (forceSkipFn) { forceSkipFn("skip"); L("Force-skip by user", "lw"); }
+});
+
+// BEGIN
+gel("goBtn").addEventListener("click", async function() {
+    pages = [];
+    for (var i = 0; i < allImgs.length; i++) {
+        pages.push({
+            file: allImgs[i].file, path: allImgs[i].path, name: allImgs[i].name,
+            ocr: "", tr: "", pn: null, st: "pending",
+            url: URL.createObjectURL(allImgs[i].file), di: i
+        });
+    }
+    curI = 0;
+    document.querySelectorAll(".tbtn").forEach(function(b) { b.classList.remove("on"); });
+    document.querySelectorAll(".tpanel").forEach(function(p) { p.classList.remove("on"); });
+    gel("t2b").disabled = false;
+    gel("t2b").classList.add("on");
+    gel("tp2").classList.add("on");
+    buildSB();
+    ENG.google.ok = true; ENG.google.fails = 0;
+    ENG.mymem.ok = true; ENG.mymem.fails = 0;
+    ENG.dict.ok = true; ENG.dict.fails = 0;
+    setBadge("google", "idle"); setBadge("mymem", "idle"); setBadge("dict", "idle");
+    L("Initializing Tesseract OCR...", "li");
+    ocrWorker = await Tesseract.createWorker("fra", 1, { logger: function() {} });
+    L("Tesseract ready.", "lo");
+    doPage(0);
+});
+
+// SIDEBAR
+function buildSB() {
+    var sb = gel("sbEl");
+    sb.innerHTML = '<div class="sbt">Pages</div>';
+    for (var i = 0; i < pages.length; i++) {
+        (function(idx) {
+            var pg = pages[idx];
+            var div = document.createElement("div");
+            div.className = "si" + (idx === curI ? " cur" : "");
+            div.id = "si" + idx;
+            var dc = { pending: "xpend", processing: "xproc", waiting: "xwait", approved: "xok", skipped: "xskip" };
+            div.innerHTML = '<div class="sd ' + (dc[pg.st] || "xpend") + '"></div>' +
+                '<div class="sn" title="' + pg.path + '">' + pg.name + '</div>' +
+                '<div class="spg">' + (pg.pn !== null ? "#" + pg.pn : "") + '</div>';
+            div.addEventListener("click", function() {
+                if (pg.st !== "pending" && pg.st !== "processing") { curI = idx; showPg(idx); }
+            });
+            sb.appendChild(div);
+        })(i);
+    }
+}
+
+function updSI(idx) {
+    var el = gel("si" + idx);
+    if (!el) return;
+    var pg = pages[idx];
+    var dm = { pending: "xpend", processing: "xproc", waiting: "xwait", approved: "xok", skipped: "xskip" };
+    el.querySelector(".sd").className = "sd " + (dm[pg.st] || "xpend");
+    el.querySelector(".spg").textContent = pg.pn !== null ? "#" + pg.pn : "";
+    document.querySelectorAll(".si").forEach(function(x) { x.classList.remove("cur"); });
+    var c = gel("si" + curI);
+    if (c) c.classList.add("cur");
+}
+
+// PROCESS PAGE
+async function doPage(idx) {
+    curI = idx;
+    var pg = pages[idx];
+    pg.st = "processing";
+    updSI(idx);
+    gel("piTxt").textContent = "Image " + (idx + 1) + "/" + pages.length + " " + pg.path;
+    gel("stChip").className = "schip spr";
+    gel("stChip").textContent = "OCR...";
+    gel("imgPth").textContent = pg.path;
+    gel("imgEl").src = pg.url;
+    gel("imgEl").style.display = "block";
+    gel("imgEl").style.transform = "scale(" + iZoom + ")";
+    gel("imgEl").style.transformOrigin = "top center";
+    gel("imgMsg").style.display = "none";
+    gel("txArea").value = "";
+    gel("txArea").disabled = true;
+    gel("okBtn").disabled = true;
+    gel("reBtn").disabled = true;
+    gel("skBtn").disabled = true;
+    gel("fsBtn").disabled = false;
+    gel("progB").style.width = Math.round((idx / pages.length) * 100) + "%";
+
+    L("OCR: " + pg.path + "...", "li");
+    try {
+        var result = await ocrWorker.recognize(pg.file);
+        pg.ocr = result.data.text;
+        L("OCR: " + pg.ocr.length + " chars", "lo");
+    } catch(e) {
+        L("OCR failed: " + e.message, "le");
+        pg.ocr = "";
+    }
+
+    pg.pn = getPageNum(pg.name, pg.ocr);
+    if (pg.pn !== null) L("Page #" + pg.pn, "ls");
+    else L("No page# detected", "lw");
+    updSI(idx);
+
+    gel("stChip").textContent = "Translating...";
+    L("Translating...", "li");
+    try {
+        pg.tr = await translateAll(pg.ocr);
+        L("Done: " + pg.tr.length + " chars", "lo");
+    } catch(e) {
+        L("Error: " + e.message, "le");
+        pg.tr = pg.ocr;
+    }
+
+    pg.st = "waiting";
+    updSI(idx);
+    gel("fsBtn").disabled = true;
+    showPg(idx);
+}
+
+// SHOW PAGE
+function showPg(idx) {
+    var pg = pages[idx];
+    curI = idx;
+    gel("piTxt").textContent = "Image " + (idx + 1) + "/" + pages.length + " " + pg.path;
+    gel("imgPth").textContent = pg.path;
+    gel("imgEl").src = pg.url;
+    gel("imgEl").style.display = "block";
+    gel("imgMsg").style.display = "none";
+    gel("txArea").value = pg.tr || "";
+    gel("txArea").disabled = (pg.st === "processing" || pg.st === "pending");
+
+    var cm = {
+        pending: ["spr", "Pending"], processing: ["spr", "Processing..."],
+        waiting: ["swt", "Review"], approved: ["sok", "Approved"],
+        skipped: ["ssk", "Skipped"]
+    };
+    var ch = cm[pg.st] || ["spr", "..."];
+    gel("stChip").className = "schip " + ch[0];
+    gel("stChip").textContent = ch[1];
+
+    var ca = (pg.st === "waiting" || pg.st === "approved" || pg.st === "skipped");
+    gel("okBtn").disabled = !ca;
+    gel("reBtn").disabled = !ca;
+    gel("skBtn").disabled = !ca;
+    gel("fsBtn").disabled = (pg.st !== "processing");
+
+    var allD = true;
+    for (var i = 0; i < pages.length; i++) {
+        if (pages[i].st !== "approved" && pages[i].st !== "skipped") { allD = false; break; }
+    }
+    gel("finBtn").disabled = !allD;
+    if (allD) gel("finBtn").style.boxShadow = "0 0 12px #e94560";
+
+    updSI(idx);
+    var dc = 0;
+    for (var j = 0; j < pages.length; j++) {
+        if (pages[j].st === "approved" || pages[j].st === "skipped") dc++;
+    }
+    gel("progB").style.width = Math.round((dc / pages.length) * 100) + "%";
+}
+
+// BUTTONS
+gel("okBtn").addEventListener("click", function() {
+    pages[curI].tr = gel("txArea").value;
+    pages[curI].st = "approved";
+    L("Page " + (curI + 1) + " APPROVED", "lo");
+    updSI(curI);
+    goNext();
+});
+
+gel("reBtn").addEventListener("click", async function() {
+    var pg = pages[curI];
+    pg.st = "processing";
+    updSI(curI);
+    gel("stChip").className = "schip spr";
+    gel("stChip").textContent = "Re-translating...";
+    gel("txArea").disabled = true;
+    gel("okBtn").disabled = true;
+    gel("reBtn").disabled = true;
+    gel("skBtn").disabled = true;
+    gel("fsBtn").disabled = false;
+    ENG.google.ok = true; ENG.google.fails = 0;
+    ENG.mymem.ok = true; ENG.mymem.fails = 0;
+    setBadge("google", "idle"); setBadge("mymem", "idle");
+    L("Re-translating...", "li");
+    try {
+        pg.tr = await translateAll(pg.ocr);
+        L("Done: " + pg.tr.length + " chars", "lo");
+    } catch(e) {
+        L("Failed: " + e.message, "le");
+    }
+    pg.st = "waiting";
+    gel("fsBtn").disabled = true;
+    showPg(curI);
+});
+
+gel("skBtn").addEventListener("click", function() {
+    pages[curI].st = "skipped";
+    pages[curI].tr = gel("txArea").value || pages[curI].ocr || "(skipped)";
+    L("Page " + (curI + 1) + " SKIPPED", "lw");
+    updSI(curI);
+    goNext();
+});
+
+function goNext() {
+    for (var i = curI + 1; i < pages.length; i++) {
+        if (pages[i].st === "pending") { doPage(i); return; }
+    }
+    for (var j = 0; j < pages.length; j++) {
+        if (pages[j].st === "pending") { doPage(j); return; }
+    }
+    showPg(curI);
+    L("All pages done! Click Finalize.", "lo");
+}
+
+// SORT
+function doSort() {
+    var ok = [];
+    for (var i = 0; i < pages.length; i++) {
+        if (pages[i].st === "approved" || pages[i].st === "skipped") ok.push(pages[i]);
+    }
+    var wn = [];
+    var wo = [];
+    for (var j = 0; j < ok.length; j++) {
+        if (ok[j].pn !== null) wn.push(ok[j]);
+        else wo.push(ok[j]);
+    }
+    wn.sort(function(a, b) { return a.pn - b.pn; });
+    wo.sort(function(a, b) { return a.di - b.di; });
+    sorted = wn.concat(wo);
+    L(wn.length + " sorted by page#, " + wo.length + " appended", "ls");
+}
+
+function buildBookTxt() {
+    var lines = [];
+    lines.push("===============================================================");
+    lines.push("              TRANSLATED ENGLISH BOOK");
+    lines.push("              Generated: " + new Date().toLocaleString());
+    lines.push("              Total Pages: " + sorted.length);
+    lines.push("===============================================================");
+    lines.push("");
+    for (var p = 0; p < sorted.length; p++) {
+        var label = sorted[p].pn !== null ? "PAGE " + sorted[p].pn : "PAGE (sequence " + (p + 1) + ")";
+        lines.push("-------------------------------------------");
+        lines.push("  " + label);
+        lines.push("  Source: " + sorted[p].path);
+        lines.push("-------------------------------------------");
+        lines.push("");
+        lines.push(sorted[p].tr || "(empty)");
+        lines.push("");
+        lines.push("");
+    }
+    lines.push("===============================================================");
+    lines.push("                        END OF BOOK");
+    lines.push("===============================================================");
+    bookTxt = lines.join("\n");
+}
+
+// FINALIZE
+gel("finBtn").addEventListener("click", async function() {
+    L("FINALIZING...", "ls");
+    doSort();
+    buildBookTxt();
+    gel("t3b").disabled = false;
+    bkI = 0;
+    document.querySelectorAll(".tbtn").forEach(function(b) { b.classList.remove("on"); });
+    document.querySelectorAll(".tpanel").forEach(function(p) { p.classList.remove("on"); });
+    gel("t3b").classList.add("on");
+    gel("tp3").classList.add("on");
+    renBk();
+    L("Book finalized!", "lo");
+    if (ocrWorker) { await ocrWorker.terminate(); ocrWorker = null; }
+});
+
+// RE-SORT
+gel("bkSort").addEventListener("click", function() {
+    L("Re-sorting...", "ls");
+    doSort();
+    buildBookTxt();
+    bkI = 0;
+    renBk();
+    L("Re-sorted!", "lo");
+});
+
+// BOOK RENDER
+function renBk() {
+    if (!sorted.length) return;
+    var pg = sorted[bkI];
+    gel("bkImg").src = pg.url;
+    gel("bkIP").textContent = pg.path + (pg.pn !== null ? " (#" + pg.pn + ")" : "");
+    gel("bkImg").style.transform = "scale(" + bZoom + ")";
+    gel("bkImg").style.transformOrigin = "top center";
+    var raw = pg.tr || "(empty)";
+    var q = gel("bkSI").value.trim();
+    if (q && searchM.length > 0) {
+        var esc = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        var safe = raw.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        gel("bkTx").innerHTML = safe.replace(new RegExp("(" + esc + ")", "gi"),
+            '<mark style="background:#e94560;color:#fff;padding:1px 2px;border-radius:3px">$1</mark>');
+    } else {
+        gel("bkTx").textContent = raw;
+    }
+    gel("bkPL").textContent = pg.pn !== null ? "Page #" + pg.pn : "Seq " + (bkI + 1);
+    gel("bkInd").textContent = (bkI + 1) + "/" + sorted.length;
+    gel("bkPv").disabled = bkI <= 0;
+    gel("bkFr").disabled = bkI <= 0;
+    gel("bkNx").disabled = bkI >= sorted.length - 1;
+    gel("bkLa").disabled = bkI >= sorted.length - 1;
+}
+
+// BOOK NAV
+gel("bkPv").addEventListener("click", function() { if (bkI > 0) { bkI--; renBk(); } });
+gel("bkNx").addEventListener("click", function() { if (bkI < sorted.length - 1) { bkI++; renBk(); } });
+gel("bkFr").addEventListener("click", function() { bkI = 0; renBk(); });
+gel("bkLa").addEventListener("click", function() { bkI = sorted.length - 1; renBk(); });
+gel("bkJB").addEventListener("click", function() {
+    var v = parseInt(gel("bkJI").value);
+    if (v >= 1 && v <= sorted.length) { bkI = v - 1; renBk(); }
+});
+gel("bkJI").addEventListener("keydown", function(e) { if (e.key === "Enter") gel("bkJB").click(); });
+
+// SEARCH
+gel("bkSB").addEventListener("click", doBkS);
+gel("bkSI").addEventListener("keydown", function(e) { if (e.key === "Enter") doBkS(); });
+gel("bkSN").addEventListener("click", function() {
+    if (!searchM.length) return;
+    searchI = (searchI + 1) % searchM.length;
+    bkI = searchM[searchI];
+    gel("bkSR").textContent = (searchI + 1) + "/" + searchM.length;
+    renBk();
+});
+
+function doBkS() {
+    var q = gel("bkSI").value.trim().toLowerCase();
+    searchM = [];
+    searchI = -1;
+    if (!q) { gel("bkSR").textContent = ""; renBk(); return; }
+    for (var i = 0; i < sorted.length; i++) {
+        if ((sorted[i].tr || "").toLowerCase().indexOf(q) >= 0) searchM.push(i);
+    }
+    if (!searchM.length) {
+        gel("bkSR").textContent = "None";
+        gel("bkSR").style.color = "#ef5350";
+    } else {
+        searchI = 0;
+        bkI = searchM[0];
+        gel("bkSR").textContent = "1/" + searchM.length;
+        gel("bkSR").style.color = "#66bb6a";
+        renBk();
+    }
+}
+
+// DOWNLOAD
+gel("bkDL").addEventListener("click", function() {
+    if (!bookTxt) return;
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([bookTxt], { type: "text/plain;charset=utf-8" }));
+    a.download = "Translated_English_Book.txt";
+    a.click();
+});
+
+// ZOOM TRANSLATE
+gel("ziI").addEventListener("click", function() { iZoom = Math.min(iZoom + 0.25, 5); gel("imgEl").style.transform = "scale(" + iZoom + ")"; });
+gel("ziO").addEventListener("click", function() { iZoom = Math.max(iZoom - 0.25, 0.25); gel("imgEl").style.transform = "scale(" + iZoom + ")"; });
+gel("ziR").addEventListener("click", function() { iZoom = 1; gel("imgEl").style.transform = "scale(1)"; });
+
+// ZOOM BOOK
+gel("bkZI").addEventListener("click", function() { bZoom = Math.min(bZoom + 0.25, 5); gel("bkImg").style.transform = "scale(" + bZoom + ")"; gel("bkImg").style.transformOrigin = "top center"; });
+gel("bkZO").addEventListener("click", function() { bZoom = Math.max(bZoom - 0.25, 0.25); gel("bkImg").style.transform = "scale(" + bZoom + ")"; });
+gel("bkZR").addEventListener("click", function() { bZoom = 1; gel("bkImg").style.transform = "scale(1)"; });
+
+// KEYBOARD
+document.addEventListener("keydown", function(e) {
+    if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+    if (gel("tp3").classList.contains("on")) {
+        if (e.key === "ArrowLeft") { gel("bkPv").click(); e.preventDefault(); }
+        else if (e.key === "ArrowRight") { gel("bkNx").click(); e.preventDefault(); }
+        else if (e.key === "Home") { gel("bkFr").click(); e.preventDefault(); }
+        else if (e.key === "End") { gel("bkLa").click(); e.preventDefault(); }
+        else if (e.key === "+" || e.key === "=") gel("bkZI").click();
+        else if (e.key === "-") gel("bkZO").click();
+        else if (e.key === "f" && e.ctrlKey) { e.preventDefault(); gel("bkSI").focus(); }
+    }
+});
+</script>
+</body>
+</html>
